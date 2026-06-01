@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>团队作战</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #f7f7f5; --white: #fff; --ink: #1a1a1a; --dim: #888;
+    --line: #e8e8e6; --red: #d0021b; --green: #1a7a4a; --gold: #b8860b; --blue: #1a4fa0;
+  }
+  body { font-family: -apple-system,'PingFang SC',sans-serif; background: var(--bg); color: var(--ink); max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: 56px; }
+  .topbar { background: #1a3a5c; color: white; padding: 16px 20px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .topbar h1 { font-size: 1.1rem; font-weight: 700; }
+  .topbar .date { font-size: 0.72rem; opacity: 0.5; margin-top: 2px; }
+  .tabs { display: flex; background: var(--bg); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; overflow-x: auto; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 1; padding: 11px 2px; font-size: 0.68rem; font-weight: 600; color: var(--dim); border: none; background: none; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; text-align: center; }
+  .tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .section { padding: 0 16px; margin-top: 18px; }
+  .section-label { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 10px; }
+  .sync-bar { background: #e8f0ff; color: var(--blue); font-size: 0.68rem; text-align: center; padding: 6px; }
+  .sync-bar.err { background: #ffeaea; color: var(--red); }
+  /* TODO */
+  .todo-item { background: var(--white); border: 1.5px solid var(--line); padding: 12px 14px; display: flex; align-items: flex-start; gap: 12px; border-bottom: none; }
+  .todo-item:first-child { border-radius: 10px 10px 0 0; }
+  .todo-item:last-child { border-radius: 0 0 10px 10px; border-bottom: 1.5px solid var(--line); }
+  .todo-item:only-child { border-radius: 10px; border-bottom: 1.5px solid var(--line); }
+  .todo-item.done { background: #fafafa; }
+  .tbox { width: 20px; height: 20px; border: 2px solid var(--line); border-radius: 5px; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; }
+  .todo-item.done .tbox { background: var(--ink); border-color: var(--ink); color: white; }
+  .todo-text { font-size: 0.83rem; line-height: 1.45; flex: 1; }
+  .todo-item.done .todo-text { color: var(--dim); text-decoration: line-through; }
+  .todo-meta { font-size: 0.65rem; color: var(--dim); margin-top: 3px; }
+  .add-todo { display: flex; gap: 8px; margin-top: 8px; }
+  .add-todo input { flex: 1; border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.83rem; background: var(--white); color: var(--ink); }
+  .add-todo input:focus { outline: none; border-color: var(--ink); }
+  .btn-add { padding: 10px 16px; background: var(--white); border: 1.5px solid var(--ink); border-radius: 8px; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+  /* QUADRANT */
+  .quadrant-block { border: 2px solid; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+  .quadrant-title { color: white; font-size: 0.82rem; font-weight: 700; padding: 10px 14px; }
+  .quadrant-list { background: var(--white); }
+  .quadrant-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .quadrant-item:last-child { border-bottom: none; }
+  .quadrant-item.done { background: #fafafa; }
+  .qbox { width: 18px; height: 18px; border: 2px solid var(--line); border-radius: 3px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; cursor: pointer; }
+  .quadrant-item.done .qbox { background: var(--ink); border-color: var(--ink); color: white; }
+  .qtext { font-size: 0.82rem; flex: 1; line-height: 1.4; }
+  .qwho { font-size: 0.62rem; padding: 1px 6px; border-radius: 4px; font-weight: 700; flex-shrink: 0; }
+  .qwho-jackson { background: #ffeaea; color: var(--red); }
+  .qwho-jessie { background: #e8f0ff; color: var(--blue); }
+  .quadrant-item.done .qtext { color: var(--dim); text-decoration: line-through; }
+  .quadrant-add { display: flex; gap: 0; background: var(--bg); border-top: 1px solid var(--line); }
+  .quadrant-input { flex: 1; border: none; background: transparent; padding: 10px 12px; font-size: 0.82rem; color: var(--ink); outline: none; }
+  .quadrant-btn { padding: 10px 14px; background: none; border: none; font-size: 1rem; font-weight: 700; cursor: pointer; color: var(--dim); }
+  /* SOP */
+  .sop-section { margin-bottom: 12px; }
+  .sop-title { font-size: 0.85rem; font-weight: 700; padding: 12px 14px; background: var(--ink); color: white; border-radius: 10px 10px 0 0; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .sop-title .arrow { font-size: 0.7rem; transition: transform 0.2s; }
+  .sop-title.open .arrow { transform: rotate(180deg); }
+  .sop-body { background: var(--white); border: 1.5px solid var(--line); border-top: none; border-radius: 0 0 10px 10px; overflow: hidden; display: none; }
+  .sop-body.open { display: block; }
+  .sop-step { display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .sop-step:last-child { border-bottom: none; }
+  .sop-step.done { background: #f0faf5; }
+  .sop-num { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 700; color: var(--dim); }
+  .sop-step.done .sop-num { background: var(--green); border-color: var(--green); color: white; }
+  .sop-text { font-size: 0.8rem; line-height: 1.5; flex: 1; }
+  .sop-step.done .sop-text { color: var(--dim); text-decoration: line-through; }
+  .sop-reset { width: 100%; padding: 10px; background: var(--bg); border: none; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--dim); cursor: pointer; }
+  /* PUBLISH */
+  .publish-card { background: var(--white); border-radius: 10px; border: 1.5px solid var(--line); padding: 14px; margin-bottom: 12px; }
+  .publish-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .publish-row:last-child { border-bottom: none; }
+  .publish-check { width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; cursor: pointer; }
+  .publish-check.done { background: var(--green); border-color: var(--green); color: white; }
+  .publish-name { font-size: 0.83rem; flex: 1; }
+  .publish-row.checked .publish-name { color: var(--dim); text-decoration: line-through; }
+  /* MSG */
+  .msg-card { background: var(--white); border-radius: 10px; border: 1.5px solid var(--line); padding: 12px 14px; margin-bottom: 8px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+  .msg-label { font-size: 0.83rem; font-weight: 600; }
+  .msg-copy { font-size: 0.72rem; color: var(--blue); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div><h1>团队作战</h1><div class="date" id="dateStr">--</div></div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="font-size:0.6rem;text-align:right;opacity:0.8;line-height:1.6;color:white">
+      <div>🇨🇳 <span id="bjTime">--</span></div>
+      <div>🇺🇸 <span id="laTime">--</span></div>
+    </div>
+    <button onclick="refreshAll()" style="background:rgba(255,255,255,0.15);border:none;color:white;width:32px;height:32px;border-radius:50%;font-size:1rem;cursor:pointer">↻</button>
+  </div>
+</div>
+<div class="sync-bar" id="syncBar">加载中...</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('todo')">待办</button>
+  <button class="tab" onclick="switchTab('note')">笔记</button>
+  <button class="tab" onclick="switchTab('sop')">SOP</button>
+  <button class="tab" onclick="switchTab('publish')">发布</button>
+  <button class="tab" onclick="switchTab('msg')">通知</button>
+</div>
+
+<!-- TODO 四象限 -->
+<div class="tab-content active" id="tab-todo">
+  <div class="section">
+    <div class="section-label">团队待办四象限</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button onclick="setTWho('jackson')" id="tbtn_jackson" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--line);background:#d0021b;color:white;font-size:0.78rem;font-weight:700;cursor:pointer">🔴 Jackson</button>
+      <button onclick="setTWho('jessie')" id="tbtn_jessie" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:0.78rem;font-weight:700;cursor:pointer">🔵 Jessie</button>
+    </div>
+
+    <div class="quadrant-block" style="border-color:#d0021b">
+      <div class="quadrant-title" style="background:#d0021b;display:flex;justify-content:space-between;align-items:center">
+        <span>🔴 紧急且重要</span>
+        <span onclick="toggleDone('tq1')" style="cursor:pointer;font-size:0.7rem;opacity:0.8" id="tq1-toggle">▼ 已完成</span>
+      </div>
+      <div class="quadrant-list" id="tqlist-q1-active"></div>
+      <div id="tqlist-q1-done" style="display:none"></div>
+      <div class="quadrant-add"><input class="quadrant-input" id="tqinput-q1" placeholder="添加任务..." onkeydown="if(event.key==='Enter')addTQ('q1')"><button class="quadrant-btn" onclick="addTQ('q1')">+</button></div>
+    </div>
+
+    <div class="quadrant-block" style="border-color:var(--gold)">
+      <div class="quadrant-title" style="background:var(--gold);display:flex;justify-content:space-between;align-items:center">
+        <span>🟡 重要不紧急</span>
+        <span onclick="toggleDone('tq2')" style="cursor:pointer;font-size:0.7rem;opacity:0.8" id="tq2-toggle">▼ 已完成</span>
+      </div>
+      <div class="quadrant-list" id="tqlist-q2-active"></div>
+      <div id="tqlist-q2-done" style="display:none"></div>
+      <div class="quadrant-add"><input class="quadrant-input" id="tqinput-q2" placeholder="添加任务..." onkeydown="if(event.key==='Enter')addTQ('q2')"><button class="quadrant-btn" onclick="addTQ('q2')">+</button></div>
+    </div>
+
+    <div class="quadrant-block" style="border-color:var(--blue)">
+      <div class="quadrant-title" style="background:var(--blue);display:flex;justify-content:space-between;align-items:center">
+        <span>🔵 紧急不重要</span>
+        <span onclick="toggleDone('tq3')" style="cursor:pointer;font-size:0.7rem;opacity:0.8" id="tq3-toggle">▼ 已完成</span>
+      </div>
+      <div class="quadrant-list" id="tqlist-q3-active"></div>
+      <div id="tqlist-q3-done" style="display:none"></div>
+      <div class="quadrant-add"><input class="quadrant-input" id="tqinput-q3" placeholder="添加任务..." onkeydown="if(event.key==='Enter')addTQ('q3')"><button class="quadrant-btn" onclick="addTQ('q3')">+</button></div>
+    </div>
+
+    <div class="quadrant-block" style="border-color:var(--dim)">
+      <div class="quadrant-title" style="background:var(--dim);display:flex;justify-content:space-between;align-items:center">
+        <span>⚪ 不紧急不重要</span>
+        <span onclick="toggleDone('tq4')" style="cursor:pointer;font-size:0.7rem;opacity:0.8" id="tq4-toggle">▼ 已完成</span>
+      </div>
+      <div class="quadrant-list" id="tqlist-q4-active"></div>
+      <div id="tqlist-q4-done" style="display:none"></div>
+      <div class="quadrant-add"><input class="quadrant-input" id="tqinput-q4" placeholder="添加任务..." onkeydown="if(event.key==='Enter')addTQ('q4')"><button class="quadrant-btn" onclick="addTQ('q4')">+</button></div>
+    </div>
+
+    <div class="quadrant-block" style="border-color:#666">
+      <div class="quadrant-title" style="background:#666;display:flex;justify-content:space-between;align-items:center">
+        <span>📋 未分类任务</span>
+        <span onclick="toggleDone('tq0')" style="cursor:pointer;font-size:0.7rem;opacity:0.8" id="tq0-toggle">▼ 已完成</span>
+      </div>
+      <div class="quadrant-list" id="tqlist-q0-active"></div>
+      <div id="tqlist-q0-done" style="display:none"></div>
+      <div class="quadrant-add"><input class="quadrant-input" id="tqinput-q0" placeholder="添加任务（未分类）..." onkeydown="if(event.key==='Enter')addTQ('q0')"><button class="quadrant-btn" onclick="addTQ('q0')">+</button></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- NOTE -->
+<div class="tab-content" id="tab-note">
+  <div class="section">
+    <div class="section-label">协作笔记</div>
+    <div style="background:var(--white);border-radius:10px;border:2px solid #d0021b;padding:14px;margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <div style="width:10px;height:10px;border-radius:50%;background:#d0021b"></div>
+        <span style="font-size:0.82rem;font-weight:700;color:#d0021b">Jackson</span>
+      </div>
+      <textarea id="noteJackson" placeholder="Jackson 的想法、备注、任务..." style="width:100%;border:none;outline:none;font-size:0.85rem;font-family:inherit;color:var(--ink);background:transparent;resize:none;min-height:80px;line-height:1.6"></textarea>
+      <button onclick="saveNote('jackson')" style="width:100%;margin-top:8px;padding:9px;background:#d0021b;color:white;border:none;border-radius:8px;font-size:0.82rem;font-weight:600;cursor:pointer">保存</button>
+    </div>
+    <div style="background:var(--white);border-radius:10px;border:2px solid var(--blue);padding:14px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <div style="width:10px;height:10px;border-radius:50%;background:var(--blue)"></div>
+        <span style="font-size:0.82rem;font-weight:700;color:var(--blue)">Jessie</span>
+      </div>
+      <textarea id="noteJessie" placeholder="Jessie 的想法、备注、回复..." style="width:100%;border:none;outline:none;font-size:0.85rem;font-family:inherit;color:var(--ink);background:transparent;resize:none;min-height:80px;line-height:1.6"></textarea>
+      <button onclick="saveNote('jessie')" style="width:100%;margin-top:8px;padding:9px;background:var(--blue);color:white;border:none;border-radius:8px;font-size:0.82rem;font-weight:600;cursor:pointer">保存</button>
+    </div>
+    <div class="section-label">历史记录</div>
+    <div id="noteHistory"></div>
+  </div>
+</div>
+
+<!-- SOP -->
+<div class="tab-content" id="tab-sop">
+  <div class="section">
+    <div class="section-label">执行 SOP · 点击打勾</div>
+    <div id="sopContainer"></div>
+  </div>
+</div>
+
+<!-- PUBLISH -->
+<div class="tab-content" id="tab-publish">
+  <div class="section">
+    <div class="section-label">发布清单</div>
+    <div id="publishCard"></div>
+    <button onclick="resetPublish()" style="width:100%;margin-top:8px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:0.78rem;color:var(--dim);cursor:pointer">重置发布状态</button>
+  </div>
+</div>
+
+<!-- MSG -->
+<div class="tab-content" id="tab-msg">
+  <div class="section">
+    <div class="section-label">通知模板 · 点击复制</div>
+    <div id="msgList"></div>
+  </div>
+</div>
+
+<script>
+// PASSWORD
+(function(){
+  const pwd='951129';
+  const key='auth_t2';
+  const today=new Date().toDateString();
+  if(localStorage.getItem(key)===today)return;
+  document.body.innerHTML='<div style="position:fixed;inset:0;background:#1a3a5c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:-apple-system,PingFang SC,sans-serif">'
+    +'<div style="color:white;font-size:1.1rem;font-weight:700">团队作战</div>'
+    +'<div style="color:rgba(255,255,255,0.4);font-size:0.8rem">请输入密码</div>'
+    +'<input id="pwdInput" type="password" inputmode="numeric" placeholder="••••••" style="width:200px;padding:12px 16px;border-radius:10px;border:none;font-size:1.2rem;text-align:center;letter-spacing:0.3em;outline:none">'
+    +'<button onclick="checkPwd()" style="width:200px;padding:12px;background:#ffd060;border:none;border-radius:10px;font-size:0.9rem;font-weight:700;cursor:pointer">进入</button>'
+    +'<div id="pwdErr" style="color:#ff6b6b;font-size:0.78rem;display:none">密码错误</div>'
+    +'</div>';
+  window.checkPwd=function(){
+    const v=document.getElementById('pwdInput').value;
+    if(v===pwd){localStorage.setItem(key,today);location.reload();}
+    else{document.getElementById('pwdErr').style.display='block';document.getElementById('pwdInput').value='';}
+  };
+  document.addEventListener('keydown',e=>{if(e.key==='Enter')window.checkPwd();});
+})();
+
+// JSONBIN
+const BIN_ID='6a1b8b4f21f9ee59d29f93bc';
+const API_KEY='$2a$10$4sqpLl8cdgDcjiqQNM//lOg0G/pZuaVq.ucf2h0nN55DsC7rFvxSK';
+const BIN_URL='https://api.jsonbin.io/v3/b/'+BIN_ID;
+let cloudData={};let syncTimer=null;
+
+function setSyncBar(msg,err){const el=document.getElementById('syncBar');el.textContent=msg;el.className='sync-bar'+(err?' err':'');}
+
+async function loadCloud(){
+  setSyncBar('同步中...');
+  try{
+    const r=await fetch(BIN_URL+'/latest',{headers:{'X-Master-Key':API_KEY,'X-Bin-Meta':false}});
+    if(!r.ok)throw new Error();
+    const j=await r.json();cloudData=j.record||j||{};
+    if(cloudData.shared_todos_q)teamQtodos=cloudData.shared_todos_q;
+    if(cloudData.shared_notes)notes=cloudData.shared_notes;
+    if(cloudData.shared_sop)sopState=cloudData.shared_sop;
+    if(cloudData.shared_publish)publishState=cloudData.shared_publish;
+    if(cloudData.shared_replays)replays=cloudData.shared_replays;
+    renderAllTQ();renderNotes();renderSOP();renderPublish();
+    setSyncBar('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){setSyncBar('离线模式 · 数据已本地保存');}
+}
+
+function saveCloud(){
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(async()=>{
+    cloudData.shared_todos_q=teamQtodos;
+    cloudData.shared_notes=notes;cloudData.shared_sop=sopState;
+    cloudData.shared_publish=publishState;cloudData.shared_replays=replays;
+    try{
+      await fetch(BIN_URL,{method:'PUT',headers:{'Content-Type':'application/json','X-Master-Key':API_KEY},body:JSON.stringify(cloudData)});
+      setSyncBar('已保存 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));
+    }catch(e){setSyncBar('离线模式 · 数据已本地保存');}
+  },1500);
+}
+
+function refreshAll(){setSyncBar('刷新中...');loadCloud();}
+
+function initDate(){
+  const now=new Date();
+  const days=['周日','周一','周二','周三','周四','周五','周六'];
+  document.getElementById('dateStr').textContent=now.getMonth()+1+'月'+now.getDate()+'日 '+days[now.getDay()];
+  const bjStr=now.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit'});
+  document.getElementById('bjTime').textContent=bjStr;
+  const laStr=now.toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'2-digit',minute:'2-digit',hour12:false});
+  document.getElementById('laTime').textContent=laStr;
+}
+initDate();setInterval(initDate,1000);
+
+function switchTab(id){
+  const ids=['todo','note','sop','publish','msg'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',ids[i]===id));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+// TEAM QUADRANT TODOS - 与个人版同步
+const tqKey='shared_todos_q';
+let teamQtodos=JSON.parse(localStorage.getItem(tqKey)||'{"q1":[],"q2":[],"q3":[],"q4":[],"q0":[]}');
+let currentTWho='jackson';
+let tqDoneVisible={q1:false,q2:false,q3:false,q4:false,q0:false};
+
+function setTWho(w){
+  currentTWho=w;
+  document.getElementById('tbtn_jackson').style.cssText='flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--line);font-size:0.78rem;font-weight:700;cursor:pointer;background:'+(w==='jackson'?'#d0021b':'var(--bg)')+';color:'+(w==='jackson'?'white':'var(--ink)');
+  document.getElementById('tbtn_jessie').style.cssText='flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--line);font-size:0.78rem;font-weight:700;cursor:pointer;background:'+(w==='jessie'?'var(--blue)':'var(--bg)')+';color:'+(w==='jessie'?'white':'var(--ink)');
+}
+
+function saveTQ(){
+  localStorage.setItem(tqKey,JSON.stringify(teamQtodos));
+  cloudData.shared_todos_q=teamQtodos;
+  fetch(BIN_URL,{method:'PUT',headers:{'Content-Type':'application/json','X-Master-Key':API_KEY},body:JSON.stringify(cloudData)})
+    .then(()=>setSyncBar('已保存 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})))
+    .catch(()=>{});
+}
+
+function toggleDone(key){
+  const q=key.replace('tq','');
+  tqDoneVisible[q]=!tqDoneVisible[q];
+  const doneEl=document.getElementById('tqlist-'+q+'-done');
+  const tog=document.getElementById(key+'-toggle');
+  if(doneEl){doneEl.style.display=tqDoneVisible[q]?'block':'none';}
+  if(tog){tog.textContent=(tqDoneVisible[q]?'▲':'▼')+' 已完成';}
+}
+
+function addTQ(q){
+  const inp=document.getElementById('tqinput-'+q);
+  const text=inp.value.trim();if(!text)return;
+  if(!teamQtodos[q])teamQtodos[q]=[];
+  teamQtodos[q].push({id:Date.now(),text,who:currentTWho,done:false,date:new Date().toLocaleDateString('zh-CN')});
+  saveTQ();renderTQ(q);inp.value='';
+}
+
+function renderTQ(q){
+  const activeEl=document.getElementById('tqlist-'+q+'-active');
+  const doneEl=document.getElementById('tqlist-'+q+'-done');
+  if(!activeEl)return;
+  activeEl.innerHTML='';if(doneEl)doneEl.innerHTML='';
+  if(!teamQtodos[q])teamQtodos[q]=[];
+  const active=teamQtodos[q].filter(i=>!i.done);
+  const done=teamQtodos[q].filter(i=>i.done);
+  if(!active.length)activeEl.innerHTML='<div style="padding:10px 14px;font-size:0.78rem;color:var(--dim)">暂无未完成任务</div>';
+  active.forEach(item=>{
+    const i=teamQtodos[q].indexOf(item);
+    const isJ=item.who==='jackson';
+    const div=document.createElement('div');div.className='quadrant-item';
+    div.innerHTML='<div class="qbox"></div><span class="qtext">'+item.text+'</span><span class="qwho '+(isJ?'qwho-jackson':'qwho-jessie')+'">'+(isJ?'J':'Je')+'</span><button style="background:none;border:none;color:#ccc;font-size:0.9rem;cursor:pointer">×</button>';
+    div.querySelector('.qbox').addEventListener('click',()=>{teamQtodos[q][i].done=true;saveTQ();renderTQ(q);});
+    div.querySelector('button').addEventListener('click',e=>{e.stopPropagation();teamQtodos[q].splice(i,1);saveTQ();renderTQ(q);});
+    activeEl.appendChild(div);
+  });
+  if(doneEl){
+    if(!done.length){doneEl.innerHTML='<div style="padding:8px 14px;font-size:0.72rem;color:var(--dim)">暂无已完成任务</div>';}
+    done.forEach(item=>{
+      const i=teamQtodos[q].indexOf(item);
+      const isJ=item.who==='jackson';
+      const div=document.createElement('div');div.className='quadrant-item done';
+      div.style.cssText='border-top:1px solid var(--line);background:#fafafa';
+      div.innerHTML='<div class="qbox">✓</div><span class="qtext" style="text-decoration:line-through;color:var(--dim)">'+item.text+'</span><span class="qwho '+(isJ?'qwho-jackson':'qwho-jessie')+'">'+(isJ?'J':'Je')+'</span><button style="background:none;border:none;color:#ccc;font-size:0.9rem;cursor:pointer">×</button>';
+      div.querySelector('.qbox').addEventListener('click',()=>{teamQtodos[q][i].done=false;saveTQ();renderTQ(q);});
+      div.querySelector('button').addEventListener('click',e=>{e.stopPropagation();teamQtodos[q].splice(i,1);saveTQ();renderTQ(q);});
+      doneEl.appendChild(div);
+    });
+  }
+}
+
+function renderAllTQ(){['q1','q2','q3','q4','q0'].forEach(q=>renderTQ(q));}
+renderAllTQ();
+
+// NOTES
+let notes=JSON.parse(localStorage.getItem('shared_notes')||'[]');
+function saveNotes(){localStorage.setItem('shared_notes',JSON.stringify(notes));saveCloud();}
+function saveNote(who){
+  const id=who==='jackson'?'noteJackson':'noteJessie';
+  const text=document.getElementById(id).value.trim();if(!text)return;
+  notes.unshift({id:Date.now(),who,text,date:new Date().toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})});
+  saveNotes();document.getElementById(id).value='';renderNotes();
+}
+function renderNotes(){
+  const el=document.getElementById('noteHistory');if(!el)return;el.innerHTML='';
+  if(!notes.length){el.innerHTML='<div style="color:var(--dim);font-size:0.78rem;padding:8px 0">暂无笔记</div>';return;}
+  notes.slice(0,30).forEach((n)=>{
+    const isJ=n.who==='jackson';const color=isJ?'#d0021b':'var(--blue)';const name=isJ?'Jackson':'Jessie';
+    const div=document.createElement('div');
+    div.style.cssText='background:var(--white);border-radius:10px;border-left:3px solid '+color+';padding:10px 14px;margin-bottom:8px;position:relative';
+    div.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span style="font-size:0.72rem;font-weight:700;color:'+color+'">'+name+'</span><span style="font-size:0.65rem;color:var(--dim)">'+n.date+'</span></div><div style="font-size:0.82rem;line-height:1.55;white-space:pre-wrap">'+n.text+'</div><button onclick="deleteNote('+n.id+')" style="position:absolute;top:8px;right:10px;background:none;border:none;color:#ccc;font-size:0.9rem;cursor:pointer">×</button>';
+    el.appendChild(div);
+  });
+}
+function deleteNote(id){notes=notes.filter(n=>n.id!==id);saveNotes();renderNotes();}
+renderNotes();
+
+// SOP
+const sopData=[
+  {id:'shoot',title:'🎬 拍摄流程',steps:['确认拍摄地点和路线','检查设备齐全','拍摄视频','标记好素材（收藏好片段）','回家导入硬盘','上传剪映云','通知 Jessie 处理']},
+  {id:'edit',title:'✂️ 剪辑流程（Jessie）',steps:['下载素材','识别字幕（中英文）','剪辑精华（控制60秒）','加片头片尾','导出成品','等待 Jackson 审核']},
+  {id:'publish',title:'📤 发布流程（Jessie）',steps:['Jackson 审核通过','发布抖音','发布小红书','发布B站','发布视频号','记录发布时间']},
+  {id:'live_pre',title:'🔴 直播前准备',steps:['换好衣服 · 检查穿着','检查麦克风和网络','准备教学内容','想好逼单话术','背景布置好']},
+  {id:'live_post',title:'📊 直播后复盘',steps:['记录峰值观看人数','记录成交单数','找一个做得好的点','找一个要改进的点','填入个人复盘']},
+];
+let sopState=JSON.parse(localStorage.getItem('shared_sop')||'{}');
+let sopOpen={};
+function renderSOP(){
+  const container=document.getElementById('sopContainer');container.innerHTML='';
+  sopData.forEach(sop=>{
+    if(!sopState[sop.id])sopState[sop.id]=sop.steps.map(()=>false);
+    const section=document.createElement('div');section.className='sop-section';
+    const done=sopState[sop.id].filter(Boolean).length;
+    const isOpen=sopOpen[sop.id]||false;
+    const title=document.createElement('div');title.className='sop-title'+(isOpen?' open':'');
+    title.innerHTML='<span>'+sop.title+'</span><span style="font-size:0.7rem;opacity:0.6">'+done+'/'+sop.steps.length+' <span class="arrow">▼</span></span>';
+    const body=document.createElement('div');body.className='sop-body'+(isOpen?' open':'');
+    title.addEventListener('click',()=>{sopOpen[sop.id]=!sopOpen[sop.id];renderSOP();});
+    sop.steps.forEach((step,i)=>{
+      const row=document.createElement('div');row.className='sop-step'+(sopState[sop.id][i]?' done':'');
+      row.innerHTML='<div class="sop-num">'+(sopState[sop.id][i]?'✓':(i+1))+'</div><span class="sop-text">'+step+'</span>';
+      row.addEventListener('click',()=>{sopState[sop.id][i]=!sopState[sop.id][i];localStorage.setItem('shared_sop',JSON.stringify(sopState));saveCloud();renderSOP();});
+      body.appendChild(row);
+    });
+    const reset=document.createElement('button');reset.className='sop-reset';reset.textContent='重置';
+    reset.addEventListener('click',()=>{sopState[sop.id]=sop.steps.map(()=>false);localStorage.setItem('shared_sop',JSON.stringify(sopState));saveCloud();renderSOP();});
+    body.appendChild(reset);section.appendChild(title);section.appendChild(body);container.appendChild(section);
+  });
+}
+renderSOP();
+
+// PUBLISH
+const platforms=['抖音','小红书','B站','视频号','微信公众号'];
+let publishState=JSON.parse(localStorage.getItem('shared_publish')||JSON.stringify(platforms.map(()=>false)));
+function renderPublish(){
+  const card=document.getElementById('publishCard');card.innerHTML='';
+  const wrap=document.createElement('div');wrap.className='publish-card';
+  platforms.forEach((p,i)=>{
+    const row=document.createElement('div');row.className='publish-row'+(publishState[i]?' checked':'');
+    const chk=publishState[i]?'<div class="publish-check done">✓</div>':'<div class="publish-check"></div>';
+    row.innerHTML=chk+'<span class="publish-name">'+p+'</span>';
+    row.querySelector('.publish-check').addEventListener('click',()=>{publishState[i]=!publishState[i];localStorage.setItem('shared_publish',JSON.stringify(publishState));saveCloud();renderPublish();});
+    wrap.appendChild(row);
+  });
+  card.appendChild(wrap);
+}
+renderPublish();
+function resetPublish(){publishState=platforms.map(()=>false);localStorage.setItem('shared_publish',JSON.stringify(publishState));saveCloud();renderPublish();}
+
+// MSG
+const msgs=[
+  {label:'📤 口播视频通知',text:'Jessie 今天拍了口播视频，素材已上传剪映云。\n需要你做：\n1. 识别字幕（中英文）\n2. 剪辑（保留精华，控制在60秒内）\n3. 加片头片尾\n4. 发布全平台（抖音/小红书/B站/视频号）\n有问题随时问我 ✅'},
+  {label:'📤 街采视频通知',text:'Jessie 今天拍了街头采访视频，素材已上传剪映云。\n需要你做：\n1. 识别英文字幕 + 中文翻译\n2. 剪辑精华片段\n3. 加中英文字幕\n4. 发布全平台\n有问题随时问我 ✅'},
+  {label:'📤 第一人称对话通知',text:'Jessie 今天拍了第一人称对话视频，素材已上传剪映云。\n需要你做：\n1. 识别字幕（英文+中文翻译）\n2. 剪辑（保留自然流畅的对话）\n3. 加中英文字幕\n4. 发布全平台\n有问题随时问我 ✅'},
+  {label:'📤 课程素材通知',text:'Jessie 今天录了课程素材，已上传剪映云。\n需要你做：\n1. 识别字幕\n2. 基础剪辑\n3. 整理成完整课程视频\n4. 暂不发布，等我审核\n有问题随时问我 ✅'},
+  {label:'✅ 审核通过发布',text:'Jessie 视频审核通过，可以发布了！\n发布顺序：抖音 → 小红书 → B站 → 视频号\n发布完告诉我 ✅'},
+  {label:'📅 下周选题方向',text:'Jessie 下周选题方向：\n1. \n2. \n3. \n请按这个方向准备，有问题随时问我 ✅'},
+];
+function renderMsgs(){
+  const el=document.getElementById('msgList');el.innerHTML='';
+  msgs.forEach(m=>{
+    const div=document.createElement('div');div.className='msg-card';
+    div.innerHTML='<span class="msg-label">'+m.label+'</span><span class="msg-copy">复制</span>';
+    div.addEventListener('click',()=>{
+      navigator.clipboard.writeText(m.text).catch(()=>{const ta=document.createElement('textarea');ta.value=m.text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);});
+      div.querySelector('.msg-copy').textContent='✓ 已复制';
+      setTimeout(()=>div.querySelector('.msg-copy').textContent='复制',2000);
+    });
+    el.appendChild(div);
+  });
+}
+renderMsgs();
+
+loadCloud();
+</script>
+</body>
+</html>
